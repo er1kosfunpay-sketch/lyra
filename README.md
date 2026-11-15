@@ -31,7 +31,8 @@ pip install -r requirements.txt
 ```
 
 Требуется Python 3.12+ и PyTorch 2.3+. GPU не обязателен для smoke-тестов, но
-нужен для реального обучения. Для Kaggle см. `KAGGLE.md`.
+нужен для реального обучения. Для Google Colab см. `COLAB.md` и `COLAB.ipynb`,
+для Kaggle — `KAGGLE.md`.
 
 ## Быстрый smoke-тест
 
@@ -147,6 +148,8 @@ tests/             data/generation/training/tokenizer tests
 train.py           CLI обучения
 chat.py            CLI инференса
 KAGGLE.md          чек-лист GPU-сессии
+COLAB.md           запуск в Google Colab и сохранение в Google Drive
+COLAB.ipynb        интерактивный ноутбук Colab
 TECHNICAL_REPORT.md фактические результаты проверок
 DATASET_REPORT.md   аудит источников данных
 ```
