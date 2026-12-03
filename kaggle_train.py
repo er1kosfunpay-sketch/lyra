@@ -50,7 +50,7 @@ def main():
     pretraining_step=0
     if TRAIN_PRETRAINING:
         phase=CK/"pretraining"; phase.mkdir(exist_ok=True); opt=make_optimizer(model,3e-4)
-        target_tokens=int(os.getenv("LYRA_PRETRAIN_TOKENS","50000000"))
+        target_tokens=int(os.getenv("LYRA_PRETRAIN_TOKENS","100000000"))
         default_steps=math.ceil(target_tokens/(seq*batch*accum))
         steps=int(os.getenv("LYRA_PRETRAIN_STEPS",str(default_steps)))
         if steps <= 0: raise ValueError("pretraining steps must be positive")
