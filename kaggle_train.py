@@ -60,7 +60,9 @@ def main():
         # Resume SFT from its own optimizer state; initialize from completed pretraining otherwise.
         if AUTO_RESUME and (phase/"latest.pt").exists(): start,_=load_checkpoint(phase/"latest.pt",model,opt,sch,scaler,map_location="cpu"); print("Resuming instruction tuning at",start)
         run_training(model,il,vl,opt,sch,device,steps,accum,str(phase),start,save_every=50,scaler=scaler)
-    (OUT/"config.json").write_text(json.dumps(cfg.__dict__,indent=2),encoding="utf-8"); shutil.copy2(tokpath,OUT/"tokenizer.model")
+    # tokpath already points to OUT/tokenizer.model; copying it onto itself
+    # raises SameFileError on Linux and aborts final artifact export.
+    (OUT/"config.json").write_text(json.dumps(cfg.__dict__,indent=2),encoding="utf-8")
     torch.save(model.cpu().state_dict(),OUT/"model.pt"); shutil.copy2(DATA/"provenance.json",OUT/"provenance.json")
     samples=generate_samples(model,tokenizer,ROOT/"evaluation"/"samples.jsonl",device="cpu",max_new_tokens=40)
     (OUT/"generation_samples.json").write_text(json.dumps(samples,ensure_ascii=False,indent=2),encoding="utf-8")
