@@ -1,167 +1,49 @@
-# Lyra 1.0
+# Lyra
 
-Lyra — decoder-only Transformer на PyTorch, реализованный с нуля: GQA, RoPE,
-RMSNorm, SwiGLU, causal attention, KV-cache и tied embeddings. Модель обучается
-со случайных весов; pretrained-веса не используются.
+Lyra is a decoder-only Russian-first language model project implemented from random initialization. It contains its own RMSNorm, RoPE causal attention, SwiGLU blocks, tied embeddings, SentencePiece BPE training, pretraining, assistant-only instruction tuning, evaluation prompts, and resumable optimizer/scheduler checkpoints. Model settings and training inputs are validated early, and checkpoints can resume optimizer, scheduler, AMP scaler, and RNG state. No pretrained model weights are loaded.
 
-## Что уже готово
+## Important size check
 
-- **Модель**: 12 слоёв, `d_model=768`, 12 Q-heads, 4 KV-heads, `d_ff=3072`,
-  контекст 1024, словарь 50 261 (ruGPT3 tokenizer + 4 role markers).
-  Фактически измеренный размер default-конфигурации: **142 428 672 параметра**
-  (tied embeddings).
-- **Данные**: локальные `.txt`/`.jsonl`/`.json`, HF streaming (`--hf-dataset`),
-  pretraining-паковка в блоки, SFT-маскирование loss только на ответах ассистента,
-  детерминированный split по хэшу.
-- **Обучение**: AdamW с weight decay-группами, cosine schedule + warmup,
-  gradient accumulation, AMP (bf16/fp16), gradient checkpointing, clipping,
-  validation loss/perplexity, JSONL-логи, checkpoint/resume с RNG и DataLoader state.
-- **Инференс**: генерация с KV-cache, greedy/temperature/top-k/top-p,
-  repetition penalty, остановка по EOS; терминальный чат.
-- **Проверки**: 30 тестов, включая forward/backward, causal mask, KV-cache,
-  overfit, checkpoint/resume, SFT-маскирование и генерацию.
+With a 16,000-token vocabulary, the tied-weight configurations contain exactly 135,009,024 and 359,994,368 parameters. Run `python -c "from model.config import CONFIGS; print({k:v.parameter_count() for k,v in CONFIGS.items()})"` to reproduce the count. The notebook prints the exact count after the tokenizer's actual vocabulary size is known.
 
-Полный pretraining/SFT на реальном корпусе ещё **не запускался**, поэтому
-обученных весов и оценки качества языка пока нет. Это следующий этап.
+## Run on Kaggle
 
-## Установка
+1. Open `notebooks/Lyra_Train_Kaggle.ipynb` as a Kaggle Notebook.
+2. In Notebook settings, select a GPU and turn Internet on (needed for public Hugging Face datasets and package installation).
+3. Run All. No Hugging Face token is needed for the configured public datasets.
 
-```powershell
-pip install -r requirements.txt
+The notebook embeds all project source files, so it does not require uploading the repository as a Kaggle Dataset. It streams up to `LYRA_MAX_DOCS` (default 12,000) from `deepvk/cultura_ru_edu`, trains BPE on that bounded sample, then tokenizes locally. Training defaults are 2,000 pretraining optimizer steps and 500 instruction steps; set `LYRA_PRETRAIN_STEPS`, `LYRA_SFT_STEPS`, `LYRA_MAX_DOCS`, `LYRA_SEQ_LEN`, or `LYRA_GRAD_ACCUM` in the notebook settings cell to change them. These are starter limits for a free session, not a claim that a 50M-token target is reached. A 135M model may take multiple sessions, and wall time depends on the assigned GPU and Kaggle's session limits.
+
+All output is under `/kaggle/working/lyra`, which Kaggle can publish as Notebook Output. Checkpoints are split into `checkpoints/pretraining/latest.pt` and `checkpoints/instruction/latest.pt`. To resume, attach the previous notebook output as an input and copy its `lyra/checkpoints`, `lyra/data`, and `lyra/output` folders to `/kaggle/working/lyra` before running the training cell (the notebook provides a restore cell). The checkpoint contains model, optimizer, scheduler, AMP scaler, step, and RNG states.
+
+## Data and provenance
+
+- `deepvk/cultura_ru_edu`: dataset card declares Apache-2.0, Russian educational web text, `text` column, 142,178,930 train rows and 71,208 validation rows. This is a filtered derivative of CulturaX/Common Crawl; upstream copyright and personal-data concerns still apply. The pipeline only streams a bounded subset and records source/split/count in `data/provenance.json`.
+- `attn-signs/russian-easy-instructions`: Hugging Face card declares Apache-2.0, Russian, 32.6K rows and `instruction`, `answer`, `conversation` fields. A bounded subset is normalized to user/assistant messages. These records are synthetic-style instruction data; inspect the sample and source card before redistribution.
+- CulturaX is documented in `datasets/SOURCES.md` as an alternative source only. Its license follows upstream mC4/OSCAR terms, and the dataset is multi-terabyte and may require authentication, so it is deliberately not the default download.
+
+The pipeline removes HTML, empty/short/noisy text, URLs, duplicate exact normalized documents, and exact train/validation overlaps. It applies a simple Cyrillic-letter ratio filter, not a general-purpose language classifier. Instruction records with duplicate prompts are removed before the fixed-seed train/validation split. Evaluation prompts are separate from training.
+
+## Generation controls
+
+`LyraLM.generate` supports greedy decoding (`temperature=0`), temperature sampling,
+top-k and nucleus/top-p filtering, plus a repetition penalty. For example:
+
+```python
+tokens = model.generate(prompt_ids, max_new_tokens=120, temperature=0.7,
+                        top_k=40, top_p=0.9, repetition_penalty=1.1,
+                        eos_token_id=tokenizer.eos_id,
+                        pad_token_id=tokenizer.pad_id)
 ```
 
-Требуется Python 3.12+ и PyTorch 2.3+. GPU не обязателен для smoke-тестов, но
-нужен для реального обучения. Для Google Colab см. `COLAB.md` и `COLAB.ipynb`,
-для Kaggle — `KAGGLE.md`.
+Prompts may be batched. Rows that generate EOS are padded while other rows finish;
+the model restores its prior train/eval mode after generation. Each decoding step
+currently recomputes the prompt context, so long generations can be slow.
 
-## Быстрый smoke-тест
+## Local checks
 
-Полностью офлайн, без скачивания данных и tokenizer:
+Install `requirements.txt`, then run `python -m unittest discover -s tests -v`. This tests model forward/backward and causal behavior, parameter counting and tying, one optimizer update, checkpoint round-trip, and SentencePiece encode/decode. `python kaggle_train.py` is a real training entry point and is intentionally not run during local smoke tests.
 
-```powershell
-python train.py --smoke-test --output-dir runs/smoke
-```
+## Limitations
 
-Проверяются forward/backward, optimizer, scheduler, eval, checkpoint и
-сохранение `final.pt`. В конце печатается `SMOKE TEST PASS`.
-
-## Pretraining на локальном тексте
-
-```powershell
-python train.py `
-  --data data/train.txt `
-  --val-ratio 0.01 `
-  --max-tokens 20000000 `
-  --output-dir runs/lyra-base `
-  --batch-size 4 `
-  --grad-accum-steps 8 `
-  --max-steps 5000 `
-  --lr 3e-4 `
-  --warmup-steps 200 `
-  --eval-interval 100 `
-  --save-interval 500
-```
-
-Для 142M-модели на 8–16 GB GPU начните с `--batch-size 1`,
-`--grad-accum-steps 16`, `--gradient-checkpointing`, `--dtype bfloat16`.
-`--max-tokens` ограничивает объём токенов и полезен для первого прогона.
-
-Добавьте `--save-tokens`, чтобы сохранить `train_tokens.npy`/`val_tokens.npy`
-в output-dir. При последующем `--resume` эти файлы используются автоматически
-вместо повторной токенизации. Их также можно передать явно через
-`--train-tokens`/`--val-tokens`.
-
-### HF streaming
-
-```powershell
-python train.py `
-  --hf-dataset HuggingFaceFW/fineweb-2 `
-  --hf-config rus_Cyrl `
-  --hf-text-field text `
-  --max-docs 200000 `
-  --max-tokens 50000000 `
-  --output-dir runs/lyra-base
-```
-
-Для больших корпусов обязательно задавайте `--max-docs`/`--max-tokens`:
-split по хэшу материализует выбранные документы в памяти. Лицензии и качество
-конкретной ревизии датасета нужно проверять отдельно.
-
-## SFT
-
-Формат JSONL (поддерживаются также `prompt`/`response`, `question`/`answer`,
-Alpaca-style `instruction`/`input`/`output`):
-
-```json
-{"messages":[{"role":"system","content":"Ты полезный ассистент."},{"role":"user","content":"Привет!"},{"role":"assistant","content":"Здравствуйте! Чем помочь?"}]}
-```
-
-```powershell
-python train.py `
-  --mode sft `
-  --data data/sft.jsonl `
-  --val-ratio 0.02 `
-  --output-dir runs/lyra-sft `
-  --batch-size 2 `
-  --grad-accum-steps 8 `
-  --max-steps 1000
-```
-
-Loss считается только на токенах ответа ассистента и `<|turn_end|>`; системные
-и пользовательские реплики маскируются (`-100`).
-
-## Resume
-
-```powershell
-python train.py --resume runs/lyra-base --max-steps 8000
-```
-
-Если `--data`/`--val-data`/`--mode` не переданы, они восстанавливаются из
-`data_manifest.json`; `--model-config` — из checkpoint. `latest.pt` всегда
-указывает на последний сохранённый шаг. При переносе между GPU/CPU явно задайте
-`--device` и `--dtype`.
-
-## Чат
-
-```powershell
-python chat.py runs/lyra-sft --prompt "Привет! Как дела?"
-python chat.py runs/lyra-sft
-```
-
-Интерактивные команды: `/exit`, `/reset`, `/system <текст>`.
-
-## Тесты
-
-```powershell
-pip install -r requirements-dev.txt
-python -m pytest tests core/tests -q
-```
-
-## Структура
-
-```text
-config/            ModelConfig, TrainConfig
-core/              attention, RoPE, RMSNorm, SwiGLU, Transformer, model, generation
-data/              загрузка источников, tokenization, packing, SFT, collator
-training/          Trainer, checkpoint/resume, eval
-tests/             data/generation/training/tokenizer tests
-train.py           CLI обучения
-chat.py            CLI инференса
-KAGGLE.md          чек-лист GPU-сессии
-COLAB.md           запуск в Google Colab и сохранение в Google Drive
-COLAB.ipynb        интерактивный ноутбук Colab
-TECHNICAL_REPORT.md фактические результаты проверок
-DATASET_REPORT.md   аудит источников данных
-```
-
-## Ограничения
-
-- Полный pretraining на целевом объёме токенов ещё не выполнялся; качество
-  русского языка не измерено.
-- FP32-веса 142M-модели занимают примерно 543 MiB, optimizer states AdamW
-  увеличивают training VRAM; фактический пик нужно измерять на целевой GPU.
-- Tokenizer зафиксирован на ревизии `a9307e696cd3c5b7f953ff4cb19d76a4d81821d5`;
-  при смене tokenizer нужно пересчитать `vocab_size` и переобучить модель.
-- Метрики loss/perplexity не заменяют ручную оценку качества ответов.
-- Checkpoint-файлы загружаются с `weights_only=False`, чтобы восстановить RNG
-  и DataLoader state. Загружайте только собственные/доверенные чекпойнты.
+Scratch initialization means the model begins without learned language knowledge. A small model trained on a bounded corpus and a few free GPU sessions is an experiment, not a ChatGPT replacement. Pretraining and SFT quality depend on the actual data, time, GPU, and validation results. Kaggle output storage is session-scoped unless saved as Notebook Output; preserve outputs between sessions to resume.

@@ -1,0 +1,13 @@
+name: Lyra-360M
+vocab_size: 16000
+d_model: 1024
+n_layers: 18
+n_heads: 16
+max_seq_len: 512
+ff_multiplier: 4.734375
+dropout: 0.0
+tie_weights: true
+gradient_checkpointing: true
+target_tokens: 100000000
+micro_batch_size: 1
+gradient_accumulation: 32

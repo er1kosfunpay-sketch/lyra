@@ -3,6 +3,10 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+data/
+output/
+outputs/
+run/
 runs/
 checkpoints/
 *.pt
@@ -10,3 +14,6 @@ checkpoints/
 *.npy
 *.log
 .env
+.env.*
+*.model
+*.vocab
