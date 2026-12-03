@@ -31,7 +31,6 @@ def main():
     if not raw.exists(): raw=prepare_pretraining(DATA,max_docs=int(os.getenv("LYRA_MAX_DOCS","12000")))
     tokpath=OUT/"tokenizer.model"
     if not tokpath.exists():
-        from model.tokenizer import LyraTokenizer
         LyraTokenizer.train(raw,OUT/"tokenizer",cfg.vocab_size)
     tokenizer=LyraTokenizer(tokpath); cfg.vocab_size=tokenizer.sp.get_piece_size(); print("vocab:",cfg.vocab_size,"parameters:",f"{cfg.parameter_count():,}")
     write_frequency_stats(raw,tokenizer,OUT/"token_frequency_stats.json")
