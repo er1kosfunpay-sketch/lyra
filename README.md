@@ -4,7 +4,7 @@ Lyra is a decoder-only Russian-first language model project implemented from ran
 
 ## Important size check
 
-With a 16,000-token vocabulary, the tied-weight configurations contain exactly 135,009,024 and 359,994,368 parameters. Run `python -c "from model.config import CONFIGS; print({k:v.parameter_count() for k,v in CONFIGS.items()})"` to reproduce the count. The notebook prints the exact count after the tokenizer's actual vocabulary size is known.
+The project has 20M, 135M, and 360M scratch configurations. With a 16,000-token vocabulary and tied embeddings, the 135M and 360M configurations contain exactly 135,009,024 and 359,994,368 parameters. Run `python -c "from model.config import CONFIGS; print({k:v.parameter_count() for k,v in CONFIGS.items()})"` to reproduce the counts.
 
 ## Run on Kaggle
 
@@ -12,9 +12,9 @@ With a 16,000-token vocabulary, the tied-weight configurations contain exactly 1
 2. In Notebook settings, select a GPU and turn Internet on (needed for public Hugging Face datasets and package installation).
 3. Run All. No Hugging Face token is needed for the configured public datasets.
 
-The notebook embeds all project source files, so it does not require uploading the repository as a Kaggle Dataset. It streams up to `LYRA_MAX_DOCS` (default 12,000) from `deepvk/cultura_ru_edu`, trains BPE on that bounded sample, then tokenizes locally. Training defaults are 2,000 pretraining optimizer steps and 500 instruction steps; set `LYRA_PRETRAIN_STEPS`, `LYRA_SFT_STEPS`, `LYRA_MAX_DOCS`, `LYRA_SEQ_LEN`, or `LYRA_GRAD_ACCUM` in the notebook settings cell to change them. These are starter limits for a free session, not a claim that a 50M-token target is reached. A 135M model may take multiple sessions, and wall time depends on the assigned GPU and Kaggle's session limits.
+The notebook embeds all project source files, so it does not require uploading the repository as a Kaggle Dataset. A fresh run defaults to the 20M scratch configuration, streams up to 100,000 documents from `deepvk/cultura_ru_edu`, trains BPE on long lines (up to 200,000 characters), then caches token IDs on disk using memory mapping. Defaults are a 50M-token pretraining budget and 1,000 instruction-tuning steps. Change `MODEL_SIZE`, `LYRA_PRETRAIN_TOKENS`, `LYRA_SFT_STEPS`, `LYRA_MAX_DOCS`, `LYRA_SEQ_LEN`, or `LYRA_GRAD_ACCUM` in the settings cell as needed. This is still an experiment and cannot promise human-level responses. Each model size uses a separate working directory (for example, `/kaggle/working/lyra_scratch_20m`) so a fresh model cannot accidentally load older tokenizer/checkpoints.
 
-All output is under `/kaggle/working/lyra`, which Kaggle can publish as Notebook Output. Checkpoints are split into `checkpoints/pretraining/latest.pt` and `checkpoints/instruction/latest.pt`. To resume, attach the previous notebook output as an input and copy its `lyra/checkpoints`, `lyra/data`, and `lyra/output` folders to `/kaggle/working/lyra` before running the training cell (the notebook provides a restore cell). The checkpoint contains model, optimizer, scheduler, AMP scaler, step, and RNG states.
+All output is under `/kaggle/working/lyra_scratch_<model_size>`, which Kaggle can publish as Notebook Output. Checkpoints are split into `checkpoints/pretraining/latest.pt` and `checkpoints/instruction/latest.pt`. To resume, attach the prior matching output; the restore cell copies checkpoints, data, and tokenizer before training. The token cache is keyed by source text and tokenizer vocabulary, so stale token IDs are not reused with a different tokenizer. The checkpoint contains model, optimizer, scheduler, AMP scaler, step, and RNG states.
 
 ## Data and provenance
 

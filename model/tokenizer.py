@@ -47,6 +47,7 @@ class LyraTokenizer:
         spm.SentencePieceTrainer.train(
             input=str(text_file), model_prefix=str(output_prefix),
             vocab_size=vocab_size, model_type="bpe", character_coverage=1.0,
+            max_sentence_length=200000,
             pad_id=0, unk_id=1, bos_id=2, eos_id=3,
             user_defined_symbols=["<|system|>", "<|user|>", "<|assistant|>"],
             # Byte fallback preserves rare and unseen Unicode characters. Tiny

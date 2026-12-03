@@ -12,6 +12,8 @@ checkpoints/
 *.pt
 *.tmp
 *.npy
+*.tokens.bin
+*.tokens.bin.json
 *.log
 .env
 .env.*

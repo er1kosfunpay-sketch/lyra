@@ -1,4 +1,5 @@
 torch>=2.2
+numpy>=1.24
 datasets>=2.18
 sentencepiece>=0.2
 pyyaml>=6.0

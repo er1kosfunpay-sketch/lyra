@@ -6,7 +6,8 @@ from .checkpoint import save_checkpoint
 
 def run_training(model, train_loader, val_loader, optimizer, scheduler, device,
                  steps, accum=1, checkpoint_dir="checkpoints", resume_step=0,
-                 save_every=500, amp=True, log_every=25, scaler=None):
+                 save_every=500, amp=True, log_every=25, scaler=None,
+                 checkpoint_extra=None):
     if steps < 0 or resume_step < 0 or resume_step > steps:
         raise ValueError("steps and resume_step must satisfy 0 <= resume_step <= steps")
     if accum <= 0 or save_every <= 0 or log_every <= 0:
@@ -88,5 +89,6 @@ def run_training(model, train_loader, val_loader, optimizer, scheduler, device,
 
         if (step + 1) % save_every == 0 or step + 1 == steps:
             save_checkpoint(Path(checkpoint_dir) / "latest.pt", model, optimizer,
-                            scheduler, step + 1, scaler, extra={"phase": "training"})
+                            scheduler, step + 1, scaler,
+                            extra={"phase": "training", **(checkpoint_extra or {})})
     return scaler

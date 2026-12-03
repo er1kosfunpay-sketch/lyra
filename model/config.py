@@ -40,6 +40,9 @@ class ModelConfig:
         return embedding_and_head + self.n_layers*(4*d*d + 3*d*f + 2*d) + d
 
 CONFIGS = {
+    # A data-efficient scratch model for constrained single-GPU experiments.
+    "20M": ModelConfig(vocab_size=16000, d_model=384, n_layers=6, n_heads=6,
+                       max_seq_len=1024, ff_multiplier=4.0),
     "135M": ModelConfig(),
     "360M": ModelConfig(vocab_size=16000, d_model=1024, n_layers=18, n_heads=16, max_seq_len=1024, ff_multiplier=4.734375),
 }
